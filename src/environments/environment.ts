@@ -3,7 +3,11 @@
 // The list of file replacements can be found in `angular.json`.
 
 export const environment = {
-  production: false
+  production: false,
+  // Libp2p multiaddrs to dial after the node starts, for example a circuit
+  // relay you run yourself. Empty on purpose: this app does not contact a
+  // webrtc-star signal server or a public bootstrap peer.
+  dialPeers: [] as string[]
 };
 
 /*
