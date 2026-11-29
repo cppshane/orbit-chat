@@ -175,14 +175,13 @@ export class OrbitdbService {
     }
   }
 
-  localMultiaddrs(): string[] {
-    const libp2p = this.ipfs?.libp2p;
-    if (!libp2p) {
-      return [];
-    }
-    const peerId = libp2p.peerId?.toString?.();
-    const addresses = libp2p.getMultiaddrs?.().map((addr: { toString(): string }) => addr.toString()) ?? [];
-    return peerId ? [`peer ${peerId}`, ...addresses] : addresses;
+  /**
+   * One line for this browser. Listen multiaddrs stay off the page: a relay
+   * reservation appends long circuit addresses that wrap the layout.
+   */
+  localPeerId(): string {
+    const peerId = this.ipfs?.libp2p?.peerId?.toString?.();
+    return peerId ? `peer ${peerId}` : '';
   }
 
   async sendMessage(message: string): Promise<void> {
