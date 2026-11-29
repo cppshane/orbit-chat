@@ -5,6 +5,8 @@ import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { dcutr } from '@libp2p/dcutr';
 import { gossipsub } from '@libp2p/gossipsub';
 import { identify } from '@libp2p/identify';
+import { kadDHT } from '@libp2p/kad-dht';
+import { ping } from '@libp2p/ping';
 import { webRTC } from '@libp2p/webrtc';
 import { webSockets } from '@libp2p/websockets';
 import { publicBootstrapPeers } from './bootstrap-peers';
@@ -24,14 +26,26 @@ export const nodeListenAddresses = ['/ip4/0.0.0.0/tcp/0/ws'];
 export const browserListenAddresses = ['/webrtc', '/p2p-circuit'];
 
 /**
+ * How long the browser keeps its bootstrap connections tagged.
+ *
+ * The default tag expires after two minutes, which drops the connection a
+ * browser needs for its relay reservation. @libp2p/bootstrap documents
+ * `Infinity` for that case, but @libp2p/peer-store rejects a non-integer TTL
+ * with "Tag ttl must be an integer". That throw aborts discovery before any
+ * bootstrap peer is dialed, so AutoRelay never gets a hop peer and a second
+ * browser cannot fetch the database. A week is an integer and outlasts a
+ * session.
+ */
+export const browserBootstrapTagTTL = 7 * 24 * 60 * 60 * 1000;
+
+/**
  * Bootstrap dialed by the browser node. timeout 0 dials as soon as the node
- * starts. tagTTL is infinite because the default tag expires after two
- * minutes and a browser needs that connection to keep its relay reservation.
+ * starts.
  */
 export const browserBootstrap: BootstrapInit = {
   list: [...publicBootstrapPeers],
   timeout: 0,
-  tagTTL: Number.POSITIVE_INFINITY
+  tagTTL: browserBootstrapTagTTL
 };
 
 const deprecatedSignalMarkers = ['webrtc-star', 'wrtc-star', 'p2p-webrtc-star'];
@@ -106,6 +120,13 @@ export function browserLibp2pOptions() {
     },
     services: {
       ...sharedServices(),
+      // Required by kad-dht. The browser answers pings; it does not run a relay.
+      ping: ping(),
+      // Client-only Amino DHT. The public bootstrap peers speak
+      // /ipfs/kad/1.0.0, so one browser can publish the database manifest and
+      // another can find that peer from the /orbitdb address alone. This node
+      // does not serve DHT queries.
+      dht: kadDHT({ clientMode: true }),
       // Direct Connection Upgrade through Relay. Runs after a reservation
       // connects two browsers, and tries to replace the relayed connection
       // with a direct WebRTC connection.

@@ -16,11 +16,13 @@ export class AppComponent implements OnInit, OnDestroy {
   status = 'Initializing IPFS...';
   private shutdownPromise: Promise<void> | null = null;
   private libp2p: any = null;
+  private announceTimer: number | null = null;
   private readonly onPageHide = () => {
     void this.shutdown();
   };
   private readonly onSelfPeerUpdate = () => {
     this.zone.run(() => this.refreshAddresses());
+    this.orbitDbService.announceDatabase();
   };
 
   constructor(private ipfsService: IpfsService, public orbitDbService: OrbitdbService, private zone: NgZone) { }
@@ -38,6 +40,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
       this.uri = await this.orbitDbService.createDatabase();
       this.refreshAddresses();
+      this.orbitDbService.announceDatabase();
+      this.zone.runOutsideAngular(() => {
+        this.announceTimer = window.setTimeout(() => {
+          this.orbitDbService.announceDatabase();
+        }, 15000);
+      });
       this.status = 'Connected!';
     } catch (err) {
       console.error(err);
@@ -61,6 +69,10 @@ export class AppComponent implements OnInit, OnDestroy {
    * no-op so the node is not stopped twice.
    */
   shutdown(): Promise<void> {
+    if (this.announceTimer != null) {
+      window.clearTimeout(this.announceTimer);
+      this.announceTimer = null;
+    }
     if (!this.shutdownPromise) {
       this.shutdownPromise = (async () => {
         await this.orbitDbService.stop();
@@ -71,13 +83,17 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   async connectButtonClick(): Promise<void> {
-    this.status = 'Connecting to OrbitDB database...';
     try {
-      await this.orbitDbService.connectToDatabase(this.uri, this.peerAddress);
-      this.status = 'Connected!';
+      await this.orbitDbService.connectToDatabase(this.uri, this.peerAddress, (status) => {
+        this.zone.run(() => {
+          this.status = status;
+        });
+      });
     } catch (err) {
       console.error(err);
-      this.status = 'Connection failed';
+      this.zone.run(() => {
+        this.status = 'Connection failed';
+      });
     }
   }
 

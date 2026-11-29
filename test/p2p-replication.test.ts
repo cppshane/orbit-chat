@@ -10,7 +10,7 @@ import { createHelia } from 'helia';
 import { createLibp2p } from 'libp2p';
 import { multiaddr } from '@multiformats/multiaddr';
 import { createOrbitDB, IPFSAccessController } from '@orbitdb/core';
-import { browserBootstrap, browserLibp2pOptions, nodeLibp2pOptions } from '../src/app/libp2p/libp2p-options';
+import { browserBootstrap, browserBootstrapTagTTL, browserLibp2pOptions, nodeLibp2pOptions } from '../src/app/libp2p/libp2p-options';
 import { publicBootstrapPeers } from '../src/app/libp2p/bootstrap-peers';
 
 async function waitFor(predicate: () => Promise<boolean> | boolean, timeoutMs = 30000): Promise<void> {
@@ -76,11 +76,56 @@ test('browser config bootstraps to the public list and does not run a relay serv
   const node = nodeLibp2pOptions();
   assert.deepEqual([...publicBootstrapPeers], [...browserBootstrap.list]);
   assert.equal(browser.peerDiscovery.length, 1);
+  assert.equal(browserBootstrap.tagTTL, browserBootstrapTagTTL);
+  assert.equal(Number.isInteger(browserBootstrap.tagTTL), true);
   assert.equal('dcutr' in browser.services, true);
+  assert.equal('dht' in browser.services, true);
+  assert.equal('ping' in browser.services, true);
   assert.equal('relay' in browser.services, false);
   assert.equal(browser.addresses.listen.includes('/p2p-circuit'), true);
   assert.equal('peerDiscovery' in node, false);
+  assert.equal('dht' in node.services, false);
   assert.equal(node.addresses.listen.some((address) => address.includes('bootstrap.libp2p.io')), false);
+});
+
+test('opening a remote address with no peer rejects instead of hanging', async () => {
+  const dir1 = await mkdtemp(join(tmpdir(), 'orbit-chat-open-1-'));
+  const dir2 = await mkdtemp(join(tmpdir(), 'orbit-chat-open-2-'));
+  const ipfs1 = await createPeer();
+  const ipfs2 = await createPeer();
+  let orbit1: any;
+  let orbit2: any;
+
+  try {
+    orbit1 = await createOrbitDB({ ipfs: ipfs1, directory: dir1 });
+    orbit2 = await createOrbitDB({ ipfs: ipfs2, directory: dir2 });
+    const db1 = await orbit1.open('orbitchat.messages.missing-peer', {
+      type: 'events',
+      AccessController: IPFSAccessController({ write: ['*'] })
+    });
+
+    const started = Date.now();
+    await assert.rejects(orbit2.open(db1.address), (err: unknown) => {
+      const name = err && typeof err === 'object' && 'name' in err ? String((err as { name: unknown }).name) : '';
+      const message = err instanceof Error ? err.message : String(err);
+      assert.match(`${name} ${message}`, /LoadBlockFailedError|Failed to load block|TimeoutError|aborted/i);
+      return true;
+    });
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed < 45000, `open stayed pending for ${elapsed}ms`);
+    await db1.close();
+  } finally {
+    if (orbit1) {
+      await orbit1.stop();
+    }
+    if (orbit2) {
+      await orbit2.stop();
+    }
+    await ipfs1.stop();
+    await ipfs2.stop();
+    await rm(dir1, { recursive: true, force: true });
+    await rm(dir2, { recursive: true, force: true });
+  }
 });
 
 test('two peers replicate an events log over libp2p without a signal server', async () => {

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { browserBootstrap, browserLibp2pOptions, nodeLibp2pOptions } from '../../libp2p/libp2p-options';
+import { browserBootstrap, browserBootstrapTagTTL, browserLibp2pOptions, nodeLibp2pOptions } from '../../libp2p/libp2p-options';
 import { publicBootstrapPeers } from '../../libp2p/bootstrap-peers';
 import { IpfsService } from './ipfs.service';
 
@@ -43,6 +43,8 @@ describe('IpfsService', () => {
     expect(options.connectionGater.denyDialMultiaddr()).toBeFalse();
     expect(options.services.pubsub).toBeTruthy();
     expect(options.services.identify).toBeTruthy();
+    expect(options.services.ping).toBeTruthy();
+    expect(options.services.dht).toBeTruthy();
     expect(options.services.dcutr).toBeTruthy();
     expect(Object.keys(options.services)).not.toContain('relay');
     expect(options.peerDiscovery.length).toBe(1);
@@ -51,17 +53,27 @@ describe('IpfsService', () => {
   it('browser bootstrap uses the upstream public libp2p list and does not dial it during the test', async () => {
     expect(publicBootstrapPeers).toEqual(upstreamBootstrapPeers);
     expect(browserBootstrap.list).toEqual(upstreamBootstrapPeers);
-    expect(browserBootstrap.tagTTL).toBe(Infinity);
+    expect(browserBootstrap.tagTTL).toBe(browserBootstrapTagTTL);
+    expect(Number.isInteger(browserBootstrap.tagTTL)).toBeTrue();
     expect(browserBootstrap.timeout).toBe(0);
 
     const dialed: string[] = [];
     const createDiscovery = browserLibp2pOptions().peerDiscovery[0] as unknown as (components: {
-      peerStore: { merge: () => Promise<void> };
+      peerStore: { merge: (id: unknown, peer: { tags: Record<string, { ttl?: number }> }) => Promise<void> };
       logger: ReturnType<typeof componentLogger>;
       connectionManager: { openConnection: (peerId: { toString(): string }) => Promise<void> };
     }) => { start: () => void; stop: () => void };
     const discovery = createDiscovery({
-      peerStore: { merge: () => Promise.resolve() },
+      peerStore: {
+        merge: (_id, peer) => {
+          for (const tag of Object.values(peer.tags)) {
+            if (tag.ttl != null && !Number.isInteger(tag.ttl)) {
+              return Promise.reject(new Error('Tag ttl must be an integer'));
+            }
+          }
+          return Promise.resolve();
+        }
+      },
       logger: componentLogger(),
       connectionManager: {
         openConnection: (peerId: { toString(): string }) => {
@@ -84,6 +96,8 @@ describe('IpfsService', () => {
     expect(options.addresses.listen).toEqual(['/ip4/0.0.0.0/tcp/0/ws']);
     expect(options.addresses.listen.join(' ')).not.toContain('webrtc-star');
     expect('peerDiscovery' in options).toBeFalse();
+    expect('dht' in options.services).toBeFalse();
+    expect('ping' in options.services).toBeFalse();
   });
 
   it('stop resolves when the node was never started', async () => {
