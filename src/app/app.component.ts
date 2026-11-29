@@ -60,7 +60,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private refreshAddresses(): void {
-    this.localPeerAddress = this.orbitDbService.localMultiaddrs().join('\n');
+    this.localPeerAddress = this.orbitDbService.localPeerId();
   }
 
   /**

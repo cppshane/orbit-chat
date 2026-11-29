@@ -5,6 +5,7 @@ import { IpfsService } from './services/ipfs/ipfs.service';
 import { OrbitdbService } from './services/orbit-db/orbitdb.service';
 
 describe('AppComponent', () => {
+  let peerUpdate: (() => void) | undefined;
   let ipfsMock: {
     getLocalNode: jasmine.Spy;
     stop: jasmine.Spy;
@@ -17,14 +18,21 @@ describe('AppComponent', () => {
     announceDatabase: jasmine.Spy;
     sendMessage: jasmine.Spy;
     stop: jasmine.Spy;
-    localMultiaddrs: jasmine.Spy;
+    localPeerId: jasmine.Spy;
   };
 
   beforeEach(async () => {
+    peerUpdate = undefined;
     ipfsMock = {
       getLocalNode: jasmine.createSpy('getLocalNode').and.resolveTo({
         libp2p: {
-          addEventListener: jasmine.createSpy('addEventListener'),
+          addEventListener: jasmine.createSpy('addEventListener').and.callFake(
+            (event: string, handler: () => void) => {
+              if (event === 'self:peer:update') {
+                peerUpdate = handler;
+              }
+            }
+          ),
           removeEventListener: jasmine.createSpy('removeEventListener')
         }
       }),
@@ -42,9 +50,9 @@ describe('AppComponent', () => {
       announceDatabase: jasmine.createSpy('announceDatabase'),
       sendMessage: jasmine.createSpy('sendMessage').and.resolveTo(undefined),
       stop: jasmine.createSpy('stop').and.resolveTo(undefined),
-      localMultiaddrs: jasmine.createSpy('localMultiaddrs').and.returnValue([
-        '/ip4/127.0.0.1/tcp/1/ws/p2p/peer'
-      ])
+      localPeerId: jasmine.createSpy('localPeerId').and.returnValue(
+        'peer 12D3KooWLknw79a8YnfH6NaF4q4ys5dJ5FF6zSxXBztehX5w2Nva'
+      )
     };
 
     await TestBed.configureTestingModule({
@@ -82,15 +90,35 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('#uri-button')?.textContent).toContain('Connect');
   });
 
-  it('creates a database and shows the local peer address', async () => {
+  it('creates a database and shows the peer id without listen multiaddrs', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
     const app = fixture.componentInstance;
+    const compiled = fixture.nativeElement as HTMLElement;
+    const uri = compiled.querySelector('#uri-textbox') as HTMLInputElement;
     expect(app.status).toBe('Connected!');
     expect(app.uri).toBe('/orbitdb/zdpuTest');
-    expect(app.localPeerAddress).toContain('/ip4/127.0.0.1/tcp/1/ws/p2p/peer');
-    expect(app.localPeerAddress).not.toContain('webrtc-star');
+    expect(uri.value).toBe('/orbitdb/zdpuTest');
+    expect(app.localPeerAddress).toBe('peer 12D3KooWLknw79a8YnfH6NaF4q4ys5dJ5FF6zSxXBztehX5w2Nva');
+    expect(compiled.querySelector('#local-peer')?.textContent).toBe(app.localPeerAddress);
+    expect(compiled.textContent).not.toContain('/ip4/');
+    expect(compiled.textContent).not.toContain('/dns4/');
+    expect(compiled.textContent).not.toContain('p2p-circuit');
+    expect(compiled.textContent).not.toContain('webrtc-star');
+
+    expect(peerUpdate).toBeDefined();
+    peerUpdate?.();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((compiled.querySelector('#uri-textbox') as HTMLInputElement).value).toBe('/orbitdb/zdpuTest');
+    expect(compiled.querySelector('#local-peer')?.textContent).toBe(
+      'peer 12D3KooWLknw79a8YnfH6NaF4q4ys5dJ5FF6zSxXBztehX5w2Nva'
+    );
+    expect(compiled.textContent).not.toContain('p2p-circuit');
+    expect(orbitMock.announceDatabase).toHaveBeenCalled();
   });
 
   it('dials a peer multiaddr when connecting to a database', async () => {
