@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { bitswap } from '@helia/block-brokers';
+import { libp2pRouting } from '@helia/routers';
 import { IDBBlockstore } from 'blockstore-idb';
 import { createHelia } from 'helia';
 import { createLibp2p } from 'libp2p';
@@ -60,7 +61,11 @@ export class IpfsService {
       const ipfs = await createHelia({
         libp2p,
         blockstore,
-        blockBrokers: [bitswap()]
+        blockBrokers: [bitswap()],
+        // Bitswap asks this router for the peer that has a block. The DHT
+        // service above is that router. Public HTTP gateways do not have a
+        // private chat manifest, so they are not queried.
+        routers: [libp2pRouting(libp2p)]
       });
       this.node = ipfs;
 

@@ -14,6 +14,7 @@ describe('AppComponent', () => {
     loadLocalInstance: jasmine.Spy;
     createDatabase: jasmine.Spy;
     connectToDatabase: jasmine.Spy;
+    announceDatabase: jasmine.Spy;
     sendMessage: jasmine.Spy;
     stop: jasmine.Spy;
     localMultiaddrs: jasmine.Spy;
@@ -33,7 +34,12 @@ describe('AppComponent', () => {
       messages: [],
       loadLocalInstance: jasmine.createSpy('loadLocalInstance').and.resolveTo(undefined),
       createDatabase: jasmine.createSpy('createDatabase').and.resolveTo('/orbitdb/zdpuTest'),
-      connectToDatabase: jasmine.createSpy('connectToDatabase').and.resolveTo(undefined),
+      connectToDatabase: jasmine.createSpy('connectToDatabase').and.callFake(
+        async (_address: string, _peer?: string, onStatus?: (status: string) => void) => {
+          onStatus?.('Connected!');
+        }
+      ),
+      announceDatabase: jasmine.createSpy('announceDatabase'),
       sendMessage: jasmine.createSpy('sendMessage').and.resolveTo(undefined),
       stop: jasmine.createSpy('stop').and.resolveTo(undefined),
       localMultiaddrs: jasmine.createSpy('localMultiaddrs').and.returnValue([
@@ -95,7 +101,8 @@ describe('AppComponent', () => {
     await app.connectButtonClick();
     expect(orbitMock.connectToDatabase).toHaveBeenCalledWith(
       '/orbitdb/other',
-      '/ip4/127.0.0.1/tcp/4001/ws/p2p/12D3Koo'
+      '/ip4/127.0.0.1/tcp/4001/ws/p2p/12D3Koo',
+      jasmine.any(Function)
     );
     expect(app.status).toBe('Connected!');
   });
