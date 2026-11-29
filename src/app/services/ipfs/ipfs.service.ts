@@ -1,54 +1,123 @@
 import { Injectable } from '@angular/core';
-import { IPFS, create } from 'ipfs-core';
-import { BehaviorSubject, } from 'rxjs';
+import { bitswap } from '@helia/block-brokers';
+import { IDBBlockstore } from 'blockstore-idb';
+import { createHelia } from 'helia';
+import { createLibp2p } from 'libp2p';
+import { multiaddr } from '@multiformats/multiaddr';
+import { browserLibp2pOptions } from '../../libp2p/libp2p-options';
+import { environment } from '../../../environments/environment';
 
+/**
+ * Browser Helia node. The previous ipfs-core node dialed a public webrtc-star
+ * signal server from its constructor and nothing ever called stop(). This
+ * service bootstraps to the public libp2p nodes in browserLibp2pOptions and
+ * lets circuitRelayTransport reserve a relay. environment.dialPeers is an
+ * optional extra dial, empty by default. stop() shuts the node down.
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class IpfsService {
-  private _ipfsSource = new BehaviorSubject<null | IPFS>(null);
-  private _createIPFSNodePromise: Promise<IPFS>;
+  private node: any = null;
+  private blockstore: IDBBlockstore | null = null;
+  private starting: Promise<any> | null = null;
+  private stopping: Promise<void> | null = null;
 
-  private get LocalIPFS() {
-    const getter = async () => {
-      let node = this._ipfsSource.getValue();
-
-      if (node == null) {
-        console.log("Waiting for node creation...")
-
-        node = await this._createIPFSNodePromise as IPFS
-        this._ipfsSource.next(node);
-      }
-
-      return node;
+  getLocalNode(): Promise<any> {
+    if (this.stopping) {
+      return this.stopping.then(() => this.getLocalNode());
     }
-
-    return getter();
+    if (this.node) {
+      return Promise.resolve(this.node);
+    }
+    if (!this.starting) {
+      this.starting = this.createNode();
+    }
+    return this.starting;
   }
 
-  constructor() {
-    const ipfsOptions = {
-      repo: './ipfs',
-      start: true,
-      preload: {
-        enabled: false
-      },
-      EXPERIMENTAL: {
-        ipnsPubsub: true,
-      },
-      config: {
-        Addresses: {
-          Swarm: [
-            '/dns4/wrtc-star1.par.dwebops.pub/tcp/443/wss/p2p-webrtc-star/',
-          ]
-        },
+  async stop(): Promise<void> {
+    if (this.stopping) {
+      return this.stopping;
+    }
+    this.stopping = this.stopInternal();
+    try {
+      await this.stopping;
+    } finally {
+      this.stopping = null;
+    }
+  }
+
+  private async createNode(): Promise<any> {
+    let libp2p: any = null;
+    let blockstore: IDBBlockstore | null = null;
+    try {
+      libp2p = await createLibp2p(browserLibp2pOptions());
+      blockstore = new IDBBlockstore('orbit-chat-blocks');
+      await blockstore.open();
+      this.blockstore = blockstore;
+
+      const ipfs = await createHelia({
+        libp2p,
+        blockstore,
+        blockBrokers: [bitswap()]
+      });
+      this.node = ipfs;
+
+      for (const addr of environment.dialPeers) {
+        const trimmed = addr.trim();
+        if (trimmed) {
+          await ipfs.libp2p.dial(multiaddr(trimmed));
+        }
       }
-    };
 
-    this._createIPFSNodePromise = create(ipfsOptions);
+      return ipfs;
+    } catch (err) {
+      this.starting = null;
+      this.node = null;
+      if (libp2p) {
+        try {
+          await libp2p.stop();
+        } catch {
+          // The node may not have finished starting.
+        }
+      }
+      if (blockstore) {
+        this.blockstore = null;
+        try {
+          await blockstore.close();
+        } catch {
+          // The store may not have opened.
+        }
+      }
+      throw err;
+    }
   }
 
-  async getLocalNode() {
-    return await this.LocalIPFS;
+  private async stopInternal(): Promise<void> {
+    const starting = this.starting;
+    this.starting = null;
+    let node = this.node;
+    if (!node && starting) {
+      try {
+        node = await starting;
+      } catch {
+        node = null;
+      }
+    }
+    this.node = null;
+    const blockstore = this.blockstore;
+    this.blockstore = null;
+
+    if (node) {
+      await node.stop();
+    }
+    if (blockstore) {
+      try {
+        await blockstore.close();
+      } catch {
+        // Helia may already have closed the store.
+      }
+    }
   }
 }

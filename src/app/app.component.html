@@ -6,10 +6,14 @@
       <a class="github-button" href="https://github.com/cppshane/orbit-chat" data-icon="octicon-star" data-size="large" data-show-count="true">Star</a>
     </div>
     <div class="content-container">
+      <div class="peer-container">
+        <input id="peer-textbox" type="text" [(ngModel)]="peerAddress" placeholder="Peer multiaddr (optional)" autocomplete="off">
+      </div>
       <div class="uri-container">
-        <input id="uri-textbox" type="text" [(ngModel)]="uri">
+        <input id="uri-textbox" type="text" [(ngModel)]="uri" placeholder="OrbitDB address">
         <button id="uri-button" (click)="connectButtonClick()">Connect</button>
       </div>
+      <p id="local-peer" *ngIf="localPeerAddress">{{localPeerAddress}}</p>
       <div class="message-client-container">
         <div #messageContainer class="message-container">
           <p *ngFor="let message of orbitDbService.messages">{{message}}</p>

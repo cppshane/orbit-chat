@@ -26,10 +26,36 @@
   margin-top: 3em;
 }
 
+.peer-container {
+  display: flex;
+  flex-direction: row;
+  height: 3em;
+  margin-bottom: 0.5em;
+}
+
+#peer-textbox {
+  border-radius: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  border: none;
+  padding: 0 1em;
+  margin: 0;
+  width: 100%;
+  background-color: #222222;
+  color: #FFFFFF;
+}
+
 .uri-container {
   display: flex;
   flex-direction: row;
   height: 3em;
+}
+
+#local-peer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: 0.65rem;
+  margin: 0.6em 0 0;
 }
 
 #uri-textbox {
@@ -108,6 +134,9 @@
   }
   .content-container {
     width: 100%;
+  }
+  #peer-textbox {
+    border-radius: 0;
   }
   #uri-textbox {
     border-radius: 0;

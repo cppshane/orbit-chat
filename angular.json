@@ -32,7 +32,7 @@
             "styles": [
               "src/styles.css"
             ],
-            "scripts": ["node_modules/orbit-db/dist/orbitdb.js"]
+            "scripts": []
           },
           "configurations": {
             "production": {
@@ -86,8 +86,11 @@
           }
         },
         "test": {
-          "builder": "@angular-devkit/build-angular:karma",
+          "builder": "@angular-builders/custom-webpack:karma",
           "options": {
+            "customWebpackConfig": {
+              "path": "./extra-webpack.config.ts"
+            },
             "main": "src/test.ts",
             "polyfills": "src/polyfills.ts",
             "tsConfig": "tsconfig.spec.json",
@@ -99,7 +102,7 @@
             "styles": [
               "src/styles.css"
             ],
-            "scripts": ["node_modules/orbit-db/dist/orbitdb.js"]
+            "scripts": []
           }
         }
       }

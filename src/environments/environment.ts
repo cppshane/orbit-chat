@@ -3,7 +3,12 @@
 // The list of file replacements can be found in `angular.json`.
 
 export const environment = {
-  production: false
+  production: false,
+  // Optional multiaddrs dialed after startup, for example a relay you run
+  // yourself. Leave empty to meet other browsers through the public libp2p
+  // bootstrap nodes and AutoRelay. This app does not contact a webrtc-star
+  // signal server.
+  dialPeers: [] as string[]
 };
 
 /*
