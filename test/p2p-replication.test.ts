@@ -10,7 +10,8 @@ import { createHelia } from 'helia';
 import { createLibp2p } from 'libp2p';
 import { multiaddr } from '@multiformats/multiaddr';
 import { createOrbitDB, IPFSAccessController } from '@orbitdb/core';
-import { nodeLibp2pOptions } from '../src/app/libp2p/libp2p-options';
+import { browserBootstrap, browserLibp2pOptions, nodeLibp2pOptions } from '../src/app/libp2p/libp2p-options';
+import { publicBootstrapPeers } from '../src/app/libp2p/bootstrap-peers';
 
 async function waitFor(predicate: () => Promise<boolean> | boolean, timeoutMs = 30000): Promise<void> {
   const start = Date.now();
@@ -69,6 +70,18 @@ function expectPortClosed(port: number): Promise<void> {
     socket.once('error', () => finish());
   });
 }
+
+test('browser config bootstraps to the public list and does not run a relay server', () => {
+  const browser = browserLibp2pOptions();
+  const node = nodeLibp2pOptions();
+  assert.deepEqual([...publicBootstrapPeers], [...browserBootstrap.list]);
+  assert.equal(browser.peerDiscovery.length, 1);
+  assert.equal('dcutr' in browser.services, true);
+  assert.equal('relay' in browser.services, false);
+  assert.equal(browser.addresses.listen.includes('/p2p-circuit'), true);
+  assert.equal('peerDiscovery' in node, false);
+  assert.equal(node.addresses.listen.some((address) => address.includes('bootstrap.libp2p.io')), false);
+});
 
 test('two peers replicate an events log over libp2p without a signal server', async () => {
   const dir1 = await mkdtemp(join(tmpdir(), 'orbit-chat-1-'));

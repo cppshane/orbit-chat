@@ -4,9 +4,10 @@
 
 export const environment = {
   production: false,
-  // Libp2p multiaddrs to dial after the node starts, for example a circuit
-  // relay you run yourself. Empty on purpose: this app does not contact a
-  // webrtc-star signal server or a public bootstrap peer.
+  // Optional multiaddrs dialed after startup, for example a relay you run
+  // yourself. Leave empty to meet other browsers through the public libp2p
+  // bootstrap nodes and AutoRelay. This app does not contact a webrtc-star
+  // signal server.
   dialPeers: [] as string[]
 };
 

@@ -1,6 +1,6 @@
 export const environment = {
   production: true,
-  // Libp2p multiaddrs to dial after the node starts. Leave empty unless you
-  // operate a circuit relay. This build does not embed a public signal server.
+  // Optional multiaddrs dialed after startup. Leave empty to meet other
+  // browsers through the public libp2p bootstrap nodes and AutoRelay.
   dialPeers: [] as string[]
 };

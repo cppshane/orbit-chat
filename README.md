@@ -10,15 +10,17 @@ A backend-less, peer-to-peer, browser chat built with Angular, Helia, and OrbitD
 
 ## Networking
 
-Peers replicate with the OrbitDB sync protocol on `@orbitdb/core` 4. There is no webrtc-star signaling server, and the app does not start a relay process.
+Peers replicate with the OrbitDB sync protocol on `@orbitdb/core` 4. There is no webrtc-star signaling server, and the app does not run a relay.
 
 - Gossipsub publishes new log heads on the database topic.
 - The libp2p protocol `/orbitdb/heads/<database>` exchanges heads between connected peers.
-- The browser node listens with `@libp2p/webrtc` and can dial with `@libp2p/websockets` and `@libp2p/circuit-relay-v2`. `circuitRelayTransport` does not listen as a server.
+- The browser node listens with `@libp2p/webrtc` and dials with `@libp2p/websockets` and `@libp2p/circuit-relay-v2`. `circuitRelayTransport` is a client transport. The browser does not call `circuitRelayServer`.
+- `@libp2p/bootstrap` dials the public Amino DHT bootstrap list from [conf.ipfs-mainnet.org/autoconf.json](https://conf.ipfs-mainnet.org/autoconf.json). Those peers publish `/wss` addresses and the circuit-relay hop protocol.
+- Listening on `/p2p-circuit` is AutoRelay in this libp2p version: the transport reserves a slot on a connected hop peer, then `@libp2p/dcutr` tries to upgrade that relayed connection to a direct WebRTC connection. Two browsers on different networks can meet that way without a hand-configured relay multiaddr.
 
-OrbitDB's getting-started guide connects peers that already know each other's address by dialing that multiaddr. This app does the same. After startup it shows this peer's id and any multiaddrs libp2p is announcing. A browser does not announce a public address on its own. Paste another peer's multiaddr and the `/orbitdb/...` database address, then click Connect.
+After startup the page shows this peer's id and any multiaddrs libp2p is announcing, including a circuit address once a reservation is up. Paste another peer's `/orbitdb/...` database address and click Connect. The peer multiaddr field is optional when both browsers already have a relay reservation.
 
-`dialPeers` in `src/environments/environment.ts` is empty. Add a multiaddr there only if you run your own circuit relay. Two browsers still cannot accept incoming connections without one, and this repo does not pick a public relay for you.
+`dialPeers` in `src/environments/environment.ts` is an optional override. Add a multiaddr there to dial a specific peer or a relay you run yourself. It is not required.
 
 Leaving the page closes the database, stops OrbitDB, and stops the Helia node, so the process does not keep a listener open.
 

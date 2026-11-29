@@ -10,8 +10,9 @@ import { environment } from '../../../environments/environment';
 /**
  * Browser Helia node. The previous ipfs-core node dialed a public webrtc-star
  * signal server from its constructor and nothing ever called stop(). This
- * service dials only the multiaddrs in environment.dialPeers (empty by
- * default) and stop() shuts the node down.
+ * service bootstraps to the public libp2p nodes in browserLibp2pOptions and
+ * lets circuitRelayTransport reserve a relay. environment.dialPeers is an
+ * optional extra dial, empty by default. stop() shuts the node down.
  */
 @Injectable({
   providedIn: 'root'
